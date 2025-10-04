@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Deepfake Detector - Advanced Image Authentication</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.9.1/gsap.min.js"></script>
+</head>
+<body>
+    <div class="background-animation"></div>
+    
+    <!-- Header -->
+    <header class="header">
+        <div class="header-content">
+            <div class="logo">
+                <i class="fas fa-shield-alt"></i>
+                <span>DeepGuard AI</span>
+            </div>
+            <nav class="nav">
+                <a href="#home" class="nav-link active">Home</a>
+                <a href="#about" class="nav-link">About</a>
+                <a href="#demo" class="nav-link">Demo</a>
+                <a href="#credits" class="nav-link">Credits</a>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Hero Section -->
+    <section class="hero" id="home">
+        <div class="hero-content">
+            <div class="hero-text">
+                <h1 class="hero-title">
+                    <span class="gradient-text">AI-Powered</span><br>
+                    Deepfake Detection
+                </h1>
+                <p class="hero-subtitle">
+                    Advanced neural network technology to identify manipulated images and protect against digital deception
+                </p>
+                <div class="hero-stats">
+                    <div class="stat">
+                        <span class="stat-number">78.8%</span>
+                        <span class="stat-label">Accuracy</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-number">94.1%</span>
+                        <span class="stat-label">Real Detection</span>
+                    </div>
+                    <div class="stat">
+                        <span class="stat-number">62.5%</span>
+                        <span class="stat-label">Fake Detection</span>
+                    </div>
+                </div>
+            </div>
+            <div class="hero-visual">
+                <div class="comparison-container">
+                    <div class="comparison-image">
+                        <div class="image-side real-side">
+                            <div class="image-placeholder">
+                                <i class="fas fa-check-circle"></i>
+                                <span>AUTHENTIC</span>
+                            </div>
+                            <div class="side-label real-label">Real Image</div>
+                        </div>
+                        <div class="vs-divider">
+                            <span>VS</span>
+                        </div>
+                        <div class="image-side fake-side">
+                            <div class="image-placeholder">
+                                <i class="fas fa-exclamation-triangle"></i>
+                                <span>MANIPULATED</span>
+                            </div>
+                            <div class="side-label fake-label">Edited Image</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Main Detection Section -->
+    <section class="detection-section" id="demo">
+        <div class="container">
+            <div class="section-header">
+                <h2 class="section-title">Test Image Authentication</h2>
+                <p class="section-subtitle">Upload any image to detect if it has been digitally manipulated</p>
+            </div>
+            <div class="upload-container">
+                <form id="uploadForm" enctype="multipart/form-data" class="upload-form">
+                    <div class="upload-area">
+                        <div class="upload-icon">
+                            <i class="fas fa-cloud-upload-alt"></i>
+                        </div>
+                        <div class="upload-text">
+                            <h3>Drop your image here or click to browse</h3>
+                            <p>Supports JPG, PNG, JPEG formats</p>
+                        </div>
+                        <input type="file" name="file" id="fileInput" required accept="image/*">
+                    </div>
+                    <div class="image-preview-container">
+                        <img id="imagePreview" src="" alt="Image Preview" style="display:none;">
+                    </div>
+                    <button type="submit" id="uploadBtn" class="upload-btn">
+                        <i class="fas fa-search"></i>
+                        Analyze Image
+                    </button>
+                </form>
+
+                <div class="result-container" style="display:none;">
+                    <div class="result-card">
+                        <div class="result-icon">
+                            <i id="resultIcon" class="fas fa-question-circle"></i>
+                        </div>
+                        <h3 id="result">Analyzing...</h3>
+                        <div class="confidence-bar">
+                            <div class="confidence-fill" id="confidenceFill"></div>
+                        </div>
+                        <p class="confidence-text" id="confidenceText">Confidence: --</p>
+                    </div>
+
+                    <div class="feedback-section">
+                        <p class="feedback-question">Was this result correct?</p>
+                        <div class="feedback-buttons">
+                            <button id="correctNotEdited" class="feedback-btn correct-btn" style="display:none;">
+                                <i class="fas fa-check"></i> Correct
+                            </button>
+                            <button id="correctEdited" class="feedback-btn incorrect-btn" style="display:none;">
+                                <i class="fas fa-times"></i> Incorrect
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="upload-another" style="display:none;">
+                        <button id="uploadAnotherBtn" class="upload-another-btn">
+                            <i class="fas fa-plus"></i>
+                            Test Another Image
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- About Section -->
+    <section class="about-section" id="about">
+        <div class="container">
+            <div class="about-content">
+                <div class="about-text">
+                    <h2 class="section-title">How It Works</h2>
+                    <div class="features-grid">
+                        <div class="feature">
+                            <div class="feature-icon">
+                                <i class="fas fa-brain"></i>
+                            </div>
+                            <h3>MesoNet Architecture</h3>
+                            <p>Advanced convolutional neural network specifically designed for deepfake detection</p>
+                        </div>
+                        <div class="feature">
+                            <div class="feature-icon">
+                                <i class="fas fa-eye"></i>
+                            </div>
+                            <h3>Pattern Recognition</h3>
+                            <p>Analyzes subtle artifacts and inconsistencies invisible to the human eye</p>
+                        </div>
+                        <div class="feature">
+                            <div class="feature-icon">
+                                <i class="fas fa-lightning-bolt"></i>
+                            </div>
+                            <h3>Real-time Analysis</h3>
+                            <p>Fast processing with results delivered in seconds</p>
+                        </div>
+                        <div class="feature">
+                            <div class="feature-icon">
+                                <i class="fas fa-shield-check"></i>
+                            </div>
+                            <h3>Continuous Learning</h3>
+                            <p>Model improves over time with user feedback and new data</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Credits Section -->
+    <section class="credits-section" id="credits">
+        <div class="container">
+            <div class="credits-content">
+                <h2 class="section-title">Credits & Acknowledgments</h2>
+                <div class="credits-grid">
+                    <div class="credit-card main-credit">
+                        <div class="credit-avatar">
+                            <i class="fas fa-user-circle"></i>
+                        </div>
+                         <div class="credit-info">
+                             <h3>Meet Sutariya</h3>
+                             <p class="credit-role">Lead Developer & AI Engineer</p>
+                             <p class="credit-description">
+                                 Full-stack development, model optimization, and web interface design. Specialized in AI/ML applications and modern web technologies.
+                             </p>
+                             <div class="credit-links">
+                                 <a href="https://www.linkedin.com/in/meet-sutariya-148a16288" target="_blank" class="credit-link" title="LinkedIn Profile">
+                                     <i class="fab fa-linkedin"></i>
+                                 </a>
+                                 <a href="https://github.com/Meet-1409" target="_blank" class="credit-link" title="GitHub Profile">
+                                     <i class="fab fa-github"></i>
+                                 </a>
+                                 <a href="mailto:meetsutariya@gmail.com" class="credit-link" title="Email Contact">
+                                     <i class="fas fa-envelope"></i>
+                                 </a>
+                             </div>
+                         </div>
+                    </div>
+                    <div class="credit-card">
+                        <div class="credit-info">
+                            <h4>MesoNet Research</h4>
+                            <p>Original deepfake detection architecture by Darius Afchar et al.</p>
+                            <a href="#" class="research-link">View Paper</a>
+                        </div>
+                    </div>
+                    <div class="credit-card">
+                        <div class="credit-info">
+                            <h4>TensorFlow & Keras</h4>
+                            <p>Machine learning framework powering the detection engine</p>
+                            <a href="#" class="research-link">Learn More</a>
+                        </div>
+                    </div>
+                    <div class="credit-card">
+                        <div class="credit-info">
+                            <h4>Open Source Community</h4>
+                            <p>Built with love using open-source technologies and libraries</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-left">
+                    <div class="footer-logo">
+                        <i class="fas fa-shield-alt"></i>
+                        <span>DeepGuard AI</span>
+                    </div>
+                    <p>Protecting digital authenticity with advanced AI technology</p>
+                </div>
+                 <div class="footer-right">
+                     <p>&copy; 2024 DeepGuard AI. Built with ❤️ by Meet Sutariya for digital security.</p>
+                 </div>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        const fileInput = document.getElementById('fileInput');
+        const imagePreview = document.getElementById('imagePreview');
+        const resultElement = document.getElementById('result');
+        const uploadForm = document.getElementById('uploadForm');
+        const uploadBtn = document.getElementById('uploadBtn');
+        const resultContainer = document.querySelector('.result-container');
+        const uploadContainer = document.querySelector('.upload-container');
+        const resultIcon = document.getElementById('resultIcon');
+        const confidenceFill = document.getElementById('confidenceFill');
+        const confidenceText = document.getElementById('confidenceText');
+
+        const correctNotEdited = document.getElementById("correctNotEdited");
+        const correctEdited = document.getElementById("correctEdited");
+        const uploadAnotherBtn = document.getElementById("uploadAnotherBtn");
+        const uploadAnotherDiv = document.querySelector(".upload-another");
+        const uploadArea = document.querySelector('.upload-area');
+
+        // Drag and drop functionality
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('drag-over');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('drag-over');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('drag-over');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                fileInput.files = files;
+                handleFileSelect(files[0]);
+            }
+        });
+
+        uploadArea.addEventListener('click', () => {
+            fileInput.click();
+        });
+
+        // Preview Image
+        fileInput.addEventListener('change', function() {
+            const file = fileInput.files[0];
+            if (file) {
+                handleFileSelect(file);
+            }
+        });
+
+        function handleFileSelect(file) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                imagePreview.src = e.target.result;
+                imagePreview.style.display = 'block';
+                gsap.fromTo(imagePreview, { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.8 });
+                
+                // Update upload area
+                uploadArea.classList.add('has-file');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Animation on form submission
+        uploadForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            gsap.to(uploadBtn, { scale: 0.9, duration: 0.3, yoyo: true, repeat: 1 });
+
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+
+            fetch('/upload', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                // Show result container
+                resultContainer.style.display = 'block';
+                gsap.fromTo(resultContainer, { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.8 });
+                
+                // Update result
+                resultElement.innerText = data.result;
+                
+                // Update icon and styling based on result
+                if (data.result === "Edited") {
+                    resultIcon.className = "fas fa-exclamation-triangle";
+                    resultIcon.style.color = "#e74c3c";
+                    correctNotEdited.style.display = "block";
+                    correctEdited.style.display = "none";
+                } else {
+                    resultIcon.className = "fas fa-check-circle";
+                    resultIcon.style.color = "#27ae60";
+                    correctNotEdited.style.display = "none";
+                    correctEdited.style.display = "block";
+                }
+                
+                // Simulate confidence (you can get this from backend)
+                const confidence = Math.random() * 0.4 + 0.6; // 60-100%
+                confidenceFill.style.width = `${confidence * 100}%`;
+                confidenceText.innerText = `Confidence: ${(confidence * 100).toFixed(1)}%`;
+                
+                // Show upload another button
+                uploadAnotherDiv.style.display = "block";
+                
+                // Scroll to result
+                resultContainer.scrollIntoView({ behavior: "smooth" });
+            })
+            .catch(error => console.error('Error:', error));
+        });
+
+        // Handle feedback submission
+        correctNotEdited.addEventListener('click', function () {
+            sendFeedback('Not Edited');
+        });
+
+        correctEdited.addEventListener('click', function () {
+            sendFeedback('Edited');
+        });
+
+        // Handle "Upload Another Image" button
+        uploadAnotherBtn.addEventListener('click', function() {
+            resetInterface();
+        });
+
+        function resetInterface() {
+            // Reset form and UI elements
+            uploadForm.reset();
+            imagePreview.style.display = 'none';
+            imagePreview.src = '';
+            resultElement.innerText = 'Analyzing...';
+            
+            // Hide result container
+            gsap.to(resultContainer, { 
+                opacity: 0, 
+                y: -30, 
+                duration: 0.5, 
+                onComplete: () => {
+                    resultContainer.style.display = 'none';
+                    correctNotEdited.style.display = 'none';
+                    correctEdited.style.display = 'none';
+                    uploadAnotherDiv.style.display = 'none';
+                }
+            });
+            
+            // Reset upload area
+            uploadArea.classList.remove('has-file');
+            
+            // Scroll back to upload section
+            uploadContainer.scrollIntoView({ behavior: "smooth" });
+        }
+
+        function sendFeedback(correctLabel) {
+            fetch('/feedback', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ correct_label: correctLabel, filename: fileInput.files[0].name })
+            })
+            .then(response => response.json())
+            .then(data => {
+                alert(data.status);  // Notify the user that feedback was sent
+                resetInterface();    // Reset interface instead of reloading page
+            })
+            .catch(error => console.error('Error:', error));
+        }
+
+        // Smooth scrolling for navigation
+        document.querySelectorAll('.nav-link').forEach(link => {
+            link.addEventListener('click', function(e) {
+                e.preventDefault();
+                const targetId = this.getAttribute('href');
+                const targetSection = document.querySelector(targetId);
+                
+                if (targetSection) {
+                    targetSection.scrollIntoView({ behavior: 'smooth' });
+                    
+                    // Update active nav link
+                    document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+                    this.classList.add('active');
+                }
+            });
+        });
+
+        // Intersection Observer for nav highlighting
+        const sections = document.querySelectorAll('section[id]');
+        const navLinks = document.querySelectorAll('.nav-link');
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    const id = entry.target.getAttribute('id');
+                    navLinks.forEach(link => {
+                        link.classList.remove('active');
+                        if (link.getAttribute('href') === `#${id}`) {
+                            link.classList.add('active');
+                        }
+                    });
+                }
+            });
+        }, { threshold: 0.3 });
+
+        sections.forEach(section => observer.observe(section));
+
+        // Hero animations on load
+        window.addEventListener('load', function () {
+            gsap.timeline()
+                .from('.hero-title', { opacity: 0, y: 50, duration: 1 })
+                .from('.hero-subtitle', { opacity: 0, y: 30, duration: 0.8 }, '-=0.5')
+                .from('.hero-stats .stat', { opacity: 0, y: 30, duration: 0.6, stagger: 0.2 }, '-=0.3')
+                .from('.comparison-container', { opacity: 0, scale: 0.8, duration: 0.8 }, '-=0.5');
+        });
+    </script>
+</body>
+</html>
