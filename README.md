@@ -38,17 +38,19 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the request flow and trust 
 
 ```text
 app.py                    Flask routes, model, preprocessing, and feedback
- templates/index.html     Browser UI and client-side upload workflow
- static/style.css          UI styles and responsive layout
- requirements.txt          Runtime Python dependency pins
- pretrained/               Local model weights; ignored by Git
- dataset/                  Tracked sample images used by manual scripts
- feedback_data/            Local feedback CSV; ignored by Git
- uploads/                  Runtime uploads; ignored by Git
- docs/                     Architecture and project documentation
+templates/index.html      Browser UI and client-side upload workflow
+static/style.css          UI styles and responsive layout
+requirements.txt          Runtime Python dependency pins
+tools/                    Manual diagnostics and maintenance utilities
+pretrained/               Local model weights; ignored by Git
+dataset/                  Tracked sample images used by manual tools
+feedback_data/            Local feedback CSV; ignored by Git
+uploads/                  Runtime uploads; ignored by Git
+docs/                     Architecture and project documentation
 ```
 
 The detailed file inventory is in [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
+Tool-specific usage and safety notes are in [tools/README.md](tools/README.md).
 
 ## Requirements
 
