@@ -1,4 +1,6 @@
-# 📱 Android App Development Guide
+# Android Development Proposal
+
+> This document describes unimplemented future work. The current repository contains only the Flask web application; no Android project or TensorFlow Lite artifact is shipped.
 
 ## 🎯 Quick Start (Weekend Project)
 
@@ -302,7 +304,7 @@ DeepfakeDetectorApp/
 
 📱 Built an Android app that can detect manipulated images using AI
 🧠 Leveraged TensorFlow Lite for on-device inference
-🎯 Achieved 60% accuracy with room for improvement
+🎯 Establish a reproducible evaluation baseline before an Android release
 
 Key Features:
 ✅ Real-time camera detection

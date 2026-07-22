@@ -4,20 +4,30 @@ import cv2
 import numpy as np
 import tensorflow as tf
 from tensorflow.keras import layers, models
-import json
+from pathlib import Path
 from sklearn.model_selection import train_test_split
+from werkzeug.utils import secure_filename
 
 app = Flask(__name__)
 
+BASE_DIR = Path(__file__).resolve().parent
+UPLOAD_FOLDER = BASE_DIR / 'uploads'
+FEEDBACK_FOLDER = BASE_DIR / 'feedback_data'
+MODEL_WEIGHTS_PATH = Path(os.environ.get(
+    'MODEL_WEIGHTS_PATH', BASE_DIR / 'pretrained' / 'Meso4_F2F.h5'
+))
+if not MODEL_WEIGHTS_PATH.is_absolute():
+    MODEL_WEIGHTS_PATH = BASE_DIR / MODEL_WEIGHTS_PATH
+ALLOWED_EXTENSIONS = {'.jpg', '.jpeg', '.png'}
+
 # Folder to store uploaded images
-UPLOAD_FOLDER = 'uploads'
-app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
+app.config['UPLOAD_FOLDER'] = str(UPLOAD_FOLDER)
+app.config['MAX_CONTENT_LENGTH'] = 10 * 1024 * 1024
 
 # Folder to store feedback data
-FEEDBACK_FOLDER = 'feedback_data'
-app.config['FEEDBACK_FOLDER'] = FEEDBACK_FOLDER
-if not os.path.exists(FEEDBACK_FOLDER):
-    os.makedirs(FEEDBACK_FOLDER)
+app.config['FEEDBACK_FOLDER'] = str(FEEDBACK_FOLDER)
+UPLOAD_FOLDER.mkdir(exist_ok=True)
+FEEDBACK_FOLDER.mkdir(exist_ok=True)
 
 # Define the MesoNet architecture
 def MesoNet(variant="Meso4"):
@@ -61,10 +71,13 @@ def MesoNet(variant="Meso4"):
 
 # Function to load model weights
 def load_model_with_weights(variant="Meso4_F2F"):
-    base_path = r'C:\Users\Asus\Desktop\image-editing-detector\pretrained'  # Adjust this to your path
+    if not MODEL_WEIGHTS_PATH.is_file():
+        raise FileNotFoundError(
+            f"Model weights not found at {MODEL_WEIGHTS_PATH}. "
+            "Set MODEL_WEIGHTS_PATH to a valid .h5 file."
+        )
     model = MesoNet("Meso4")  # Initialize the Meso4 model architecture
-    weights_path = os.path.join(base_path, 'Meso4_F2F.h5')
-    model.load_weights(weights_path, by_name=True)
+    model.load_weights(str(MODEL_WEIGHTS_PATH), by_name=True)
     return model
 
 # Load the model with default weights
@@ -108,7 +121,7 @@ def detect_edits(image_path):
     return edit_types
 
 # Predict if the image is edited
-def predict_image(image_path):
+def predict_image_details(image_path):
     img = preprocess_image(image_path)
     prediction = model.predict(img, verbose=0)[0][0]
     
@@ -124,7 +137,11 @@ def predict_image(image_path):
     confidence = abs(prediction - 0.5) * 2  # Convert to 0-1 scale
     print(f"Confidence: {confidence:.2f}")
     
-    return result
+    return result, float(confidence)
+
+
+def predict_image(image_path):
+    return predict_image_details(image_path)[0]
 
 # Save feedback for retraining
 def save_feedback(image_path, correct_label):
@@ -191,7 +208,8 @@ def retrain_model():
     model.fit(X_train, y_train, epochs=5, validation_data=(X_val, y_val), verbose=1)
 
     # Save the updated model weights
-    model.save_weights(r'C:\Users\Asus\Desktop\image-editing-detector\pretrained\Meso4_F2F_finetuned.h5')
+    output_path = BASE_DIR / 'pretrained' / 'Meso4_F2F_finetuned.h5'
+    model.save_weights(str(output_path))
     print("Model retrained and saved successfully!")
 
 # Flask routes
@@ -208,29 +226,41 @@ def upload_image():
     if file.filename == '':
         return jsonify({"error": "No selected file"}), 400
 
-    filepath = os.path.join('uploads', file.filename)
-    os.makedirs(os.path.dirname(filepath), exist_ok=True)
+    filename = secure_filename(file.filename)
+    if not filename or Path(filename).suffix.lower() not in ALLOWED_EXTENSIONS:
+        return jsonify({"error": "Unsupported file type"}), 400
+
+    filepath = UPLOAD_FOLDER / filename
     file.save(filepath)
 
-    result = predict_image(filepath)
-    detected_edits = detect_edits(filepath)
-    return jsonify({"result": result, "detected_edits": detected_edits, "filename": filepath})
+    result, confidence = predict_image_details(str(filepath))
+    detected_edits = detect_edits(str(filepath))
+    return jsonify({
+        "result": result,
+        "confidence": confidence,
+        "detected_edits": detected_edits,
+        "filename": filename,
+    })
 
 @app.route('/feedback', methods=['POST'])
 def receive_feedback():
     try:
-        data = json.loads(request.data)
+        data = request.get_json(silent=True) or {}
         correct_label = data.get('correct_label')
         filename = data.get('filename')
         
-        if not filename or not correct_label:
+        if correct_label not in {"Edited", "Not Edited", "Real"}:
+            return jsonify({"error": "Invalid correct_label"}), 400
+        filename = secure_filename(filename or '')
+        if not filename:
             return jsonify({"error": "Missing filename or correct_label"}), 400
         
-        # Use the full path from uploads folder
-        full_path = os.path.join('uploads', filename)
+        full_path = UPLOAD_FOLDER / filename
+        if not full_path.is_file():
+            return jsonify({"error": "Uploaded image not found"}), 404
         
         # Save feedback
-        save_feedback(full_path, correct_label)
+        save_feedback(str(full_path), correct_label)
 
         # Don't retrain immediately - it's too resource intensive
         # retrain_model()

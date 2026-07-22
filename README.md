@@ -1,156 +1,116 @@
-# Real-Lens AI - Deepfake Detection System
+# Real-Lens AI
 
-A web-based deepfake detection platform powered by MesoNet neural network architecture. This system analyzes uploaded images to determine if they have been digitally manipulated or are authentic.
+Real-Lens AI is a local Flask web application for experimenting with image-manipulation detection. It combines a MesoNet-style TensorFlow/Keras classifier with a small set of OpenCV heuristics and a browser-based upload workflow.
 
-## Features
+This repository is a research and portfolio project, not a forensic verification service. A model prediction is an estimate and should not be treated as proof that an image is authentic or manipulated.
 
-- **AI-Powered Detection**: Uses MesoNet convolutional neural network specifically designed for deepfake detection
-- **Web Interface**: Modern, responsive web application with drag-and-drop functionality
-- **Real-time Analysis**: Fast image processing with confidence scoring
-- **User Feedback System**: Continuous learning through user corrections
-- **Multiple Model Support**: Pre-trained weights for different deepfake detection scenarios
+## What Is Implemented
 
-## Technical Specifications
+- A Flask server serving a single-page HTML/CSS/JavaScript interface.
+- Image uploads for JPG, JPEG, and PNG files, limited to 10 MB per request.
+- RGB conversion, resize to `256 x 256`, and normalization to `[0, 1]` before inference.
+- Meso4 architecture construction and loading of a local `Meso4_F2F.h5` weights file.
+- Binary `Real`/`Edited` classification using the current threshold of `0.620`.
+- Basic OpenCV signals for blur, sharpness, and dark images.
+- Optional user feedback stored in a local CSV file for the retraining path.
+- A manual `/retrain` endpoint that fine-tunes the in-memory model from valid feedback rows.
 
-- **Overall Accuracy**: 78.8%
-- **Real Image Detection**: 94.1% accuracy
-- **Fake Image Detection**: 62.5% accuracy
-- **Processing Time**: Under 3 seconds per image
-- **Supported Formats**: JPG, PNG, JPEG
+There is no database, authentication, video inference, Android application, cloud deployment, background job queue, or versioned REST API in the current implementation. Planning documents describe possible future work and are not shipped features.
 
-## Technology Stack
+## Architecture
 
-- **Backend**: Python Flask
-- **Machine Learning**: TensorFlow/Keras
-- **Neural Network**: MesoNet Architecture
-- **Frontend**: HTML5, CSS3, JavaScript
-- **Animations**: GSAP
-- **Image Processing**: OpenCV
-- **Data Analysis**: NumPy, scikit-learn
-
-## Installation
-
-### Prerequisites
-- Python 3.8 or higher
-- pip package manager
-
-### Setup Instructions
-
-1. Clone the repository:
-```bash
-git clone https://github.com/Meet-1409/Deepfake-Detector.git
-cd Deepfake-Detector
+```mermaid
+flowchart LR
+    Browser[Browser UI] -->|multipart upload| Flask[Flask app]
+    Flask --> Preprocess[OpenCV preprocessing]
+    Preprocess --> Model[TensorFlow Meso4 model]
+    Flask --> Heuristics[OpenCV edit heuristics]
+    Model --> Response[JSON result]
+    Heuristics --> Response
+    Response --> Browser
+    Browser -->|optional label| Feedback[CSV feedback storage]
+    Feedback -->|manual request| Retrain[Model fine-tuning]
 ```
 
-2. Install required dependencies:
-```bash
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the request flow and trust boundaries. [TECHNICAL_REPORT.md](TECHNICAL_REPORT.md) records the current engineering limitations and release risks.
+
+## Repository Layout
+
+```text
+app.py                    Flask routes, model, preprocessing, and feedback
+ templates/index.html     Browser UI and client-side upload workflow
+ static/style.css          UI styles and responsive layout
+ requirements.txt          Runtime Python dependency pins
+ pretrained/               Local model weights; ignored by Git
+ dataset/                  Tracked sample images used by manual scripts
+ feedback_data/            Local feedback CSV; ignored by Git
+ uploads/                  Runtime uploads; ignored by Git
+ docs/                     Architecture and project documentation
+```
+
+The detailed file inventory is in [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md).
+
+## Requirements
+
+- Python 3.8 or later
+- A compatible TensorFlow installation for the host platform
+- A compatible `pretrained/Meso4_F2F.h5` weights file
+
+The weights are intentionally ignored by Git because model artifacts can be large. The application fails at startup with an explicit path message when the weights are missing. This repository does not claim a public model download source.
+
+## Local Setup
+
+```powershell
+git clone <repository-url>
+Set-Location Real-Lens-AI
+python -m venv .venv
+\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-3. Run the application:
-```bash
+Place the compatible weights at `pretrained/Meso4_F2F.h5`, or point the app at another file:
+
+```powershell
+$env:MODEL_WEIGHTS_PATH = 'C:\path\to\Meso4_F2F.h5'
 python app.py
 ```
 
-4. Open your web browser and navigate to `http://localhost:5000`
+Then open `http://127.0.0.1:5000/`. The development server is started with Flask debug mode by the current entry point; do not expose it directly to the public internet.
 
-## Usage
+## HTTP Routes
 
-1. **Upload Image**: Drag and drop an image or click to browse and select
-2. **Analysis**: The system processes the image using the MesoNet model
-3. **Results**: View the detection result with confidence score
-4. **Feedback**: Provide corrections to help improve the model
-5. **Test Another**: Upload additional images for testing
+| Method | Route | Purpose |
+| --- | --- | --- |
+| GET | `/` | Render the web interface |
+| POST | `/upload` | Store an image, run inference, and return JSON |
+| POST | `/feedback` | Store a correction for an existing uploaded image |
+| POST | `/retrain` | Synchronously fine-tune the in-memory model from CSV feedback |
 
-## Model Architecture
+`POST /upload` expects a multipart field named `file`. Successful responses include `result`, `confidence`, `detected_edits`, and the server-issued `filename` used by feedback.
 
-The system uses MesoNet, a specialized convolutional neural network designed for deepfake detection:
+## Validation
 
-- **Input Layer**: 256x256x3 RGB images
-- **Convolutional Blocks**: Two blocks with batch normalization and ReLU activation
-- **Dense Layers**: Fully connected layers for classification
-- **Output**: Binary classification (Real/Edited) with confidence score
+The repository currently contains manual model and data scripts rather than a formal automated test suite. Cheap checks that do not require model inference include:
 
-## Project Structure
-
-```
-Deepfake-Detector/
-├── app.py                 # Main Flask application
-├── templates/
-│   └── index.html        # Web interface
-├── static/
-│   └── style.css         # Styling and animations
-├── pretrained/           # Pre-trained model weights
-│   ├── Meso4_F2F.h5
-│   ├── Meso4_DF.h5
-│   ├── MesoInception_F2F.h5
-│   └── MesoInception_DF.h5
-├── dataset/              # Sample images for testing
-│   ├── Real/
-│   └── Edited/
-├── feedback_data/        # User feedback storage
-├── logs/                 # Application logs
-└── uploads/              # Temporary upload storage
+```powershell
+python -m compileall -q -f -b .
+python -m py_compile app.py
 ```
 
-## API Endpoints
+Model scripts require the local weights and can be expensive because TensorFlow loads the model. Their filenames describe their intended diagnostic scope; review them before running scripts that modify `app.py`.
 
-- `GET /` - Main web interface
-- `POST /upload` - Image upload and analysis
-- `POST /feedback` - User feedback submission
-- `POST /retrain` - Model retraining trigger
+## Privacy and Security Notes
+
+- Uploaded images and feedback are stored locally and are not automatically deleted.
+- Do not commit uploaded images, feedback CSVs, credentials, or model artifacts.
+- Filename sanitization and a request size limit are enforced, but this is not a hardened public deployment.
+- Feedback and retraining are not authenticated and should only be enabled in a trusted local environment.
 
 ## Contributing
 
-Contributions are welcome. Please follow these steps:
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Add tests if applicable
-5. Submit a pull request
-
-## Research Credits
-
-This project builds upon the MesoNet architecture developed by Darius Afchar et al. The original research paper introduced specialized CNN architectures for deepfake detection.
-
-## Technical Improvements Made
-
-- Model architecture optimization for better accuracy
-- Threshold tuning from 0.5 to 0.620 for balanced performance
-- Image preprocessing pipeline with BGR to RGB conversion
-- Web interface with modern UX/UI design
-- Feedback system for continuous model improvement
-
-## Performance Metrics
-
-The current model achieves:
-- Balanced accuracy across real and fake images
-- Optimized threshold for production use
-- Fast inference time suitable for web deployment
-- Robust preprocessing pipeline
-
-## Future Enhancements
-
-- Video deepfake detection support
-- Mobile application development
-- Real-time camera analysis
-- Advanced model ensemble techniques
-- API for third-party integration
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a change. Small, reproducible improvements are preferred over unverified model-performance claims.
 
 ## License
 
-This project is licensed under the MIT License - see the LICENSE file for details.
-
-## Author
-
-**Meet Sutariya**
-- LinkedIn: [meet-sutariya-148a16288](https://www.linkedin.com/in/meet-sutariya-148a16288)
-- GitHub: [Meet-1409](https://github.com/Meet-1409)
-- Email: meetsutariya@gmail.com
-
-## Acknowledgments
-
-- MesoNet research team for the foundational architecture
-- TensorFlow and Keras communities
-- Open source contributors and libraries used in this project
+This project is released under the MIT License. See [LICENSE](LICENSE).

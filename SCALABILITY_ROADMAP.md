@@ -1,7 +1,9 @@
-# 🚀 Deepfake Detection Project - Scalability Roadmap
+# Scalability Roadmap
+
+> This document is a future-work proposal. The current implementation remains a local Flask application with filesystem storage and synchronous model inference.
 
 ## 📊 Current Status
-- **Model Accuracy**: 60% overall (100% fake detection, 20% real detection)
+- **Evaluation**: No reproducible benchmark is currently published
 - **Architecture**: Flask web app with TensorFlow backend
 - **Features**: Image upload, prediction, feedback system
 

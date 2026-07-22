@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI Deepfake Detector - Advanced Image Authentication</title>
+    <title>Real-Lens AI - Advanced Image Authentication</title>
     <link rel="stylesheet" href="/static/style.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -15,10 +15,10 @@
     <!-- Header -->
     <header class="header">
         <div class="header-content">
-            <div class="logo">
-                <i class="fas fa-shield-alt"></i>
-                <span>DeepGuard AI</span>
-            </div>
+             <div class="logo">
+                 <i class="fas fa-camera"></i>
+                 <span>Real-Lens AI</span>
+             </div>
             <nav class="nav">
                 <a href="#home" class="nav-link active">Home</a>
                 <a href="#about" class="nav-link">About</a>
@@ -242,15 +242,15 @@
     <footer class="footer">
         <div class="container">
             <div class="footer-content">
-                <div class="footer-left">
-                    <div class="footer-logo">
-                        <i class="fas fa-shield-alt"></i>
-                        <span>DeepGuard AI</span>
-                    </div>
-                    <p>Protecting digital authenticity with advanced AI technology</p>
-                </div>
+                 <div class="footer-left">
+                     <div class="footer-logo">
+                         <i class="fas fa-camera"></i>
+                         <span>Real-Lens AI</span>
+                     </div>
+                     <p>Advanced AI technology for image authenticity verification</p>
+                 </div>
                  <div class="footer-right">
-                     <p>&copy; 2024 DeepGuard AI. Built with ❤️ by Meet Sutariya for digital security.</p>
+                     <p>&copy; 2024 Real-Lens AI. Built with ❤️ by Meet Sutariya for digital security.</p>
                  </div>
             </div>
         </div>
@@ -273,6 +273,7 @@
         const uploadAnotherBtn = document.getElementById("uploadAnotherBtn");
         const uploadAnotherDiv = document.querySelector(".upload-another");
         const uploadArea = document.querySelector('.upload-area');
+        let uploadedFilename = '';
 
         // Drag and drop functionality
         uploadArea.addEventListener('dragover', (e) => {
@@ -331,17 +332,23 @@
                 method: 'POST',
                 body: formData
             })
-            .then(response => response.json())
+            .then(response => response.json().then(data => ({ response, data })))
             .then(data => {
+                if (!data.response.ok) {
+                    throw new Error(data.data.error || 'Upload failed');
+                }
+
+                uploadedFilename = data.data.filename;
+
                 // Show result container
                 resultContainer.style.display = 'block';
                 gsap.fromTo(resultContainer, { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.8 });
                 
                 // Update result
-                resultElement.innerText = data.result;
+                resultElement.innerText = data.data.result;
                 
                 // Update icon and styling based on result
-                if (data.result === "Edited") {
+                if (data.data.result === "Edited") {
                     resultIcon.className = "fas fa-exclamation-triangle";
                     resultIcon.style.color = "#e74c3c";
                     correctNotEdited.style.display = "block";
@@ -353,8 +360,7 @@
                     correctEdited.style.display = "block";
                 }
                 
-                // Simulate confidence (you can get this from backend)
-                const confidence = Math.random() * 0.4 + 0.6; // 60-100%
+                const confidence = data.data.confidence;
                 confidenceFill.style.width = `${confidence * 100}%`;
                 confidenceText.innerText = `Confidence: ${(confidence * 100).toFixed(1)}%`;
                 
@@ -364,7 +370,7 @@
                 // Scroll to result
                 resultContainer.scrollIntoView({ behavior: "smooth" });
             })
-            .catch(error => console.error('Error:', error));
+            .catch(error => console.error('Upload error:', error));
         });
 
         // Handle feedback submission
@@ -387,6 +393,7 @@
             imagePreview.style.display = 'none';
             imagePreview.src = '';
             resultElement.innerText = 'Analyzing...';
+            uploadedFilename = '';
             
             // Hide result container
             gsap.to(resultContainer, { 
@@ -414,7 +421,7 @@
                 headers: {
                     'Content-Type': 'application/json'
                 },
-                body: JSON.stringify({ correct_label: correctLabel, filename: fileInput.files[0].name })
+                body: JSON.stringify({ correct_label: correctLabel, filename: uploadedFilename })
             })
             .then(response => response.json())
             .then(data => {
