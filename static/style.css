@@ -777,3 +777,13 @@ section {
 html {
     scroll-padding-top: 80px;
 }
+
+/* Forensic findings */
+.forensics-card { margin-top: 1.5rem; text-align: left; }
+.forensics-card h4 { margin-bottom: 0.5rem; }
+.forensics-list { list-style: none; padding: 0; margin: 0 0 0.75rem; }
+.forensics-list li { padding: 0.4rem 0 0.4rem 1.6rem; position: relative; }
+.forensics-list li::before { position: absolute; left: 0; font-weight: 700; }
+.forensics-list li.flagged::before { content: "!"; color: #e74c3c; }
+.forensics-list li.clear::before { content: "\2713"; color: #27ae60; }
+.forensics-note { font-size: 0.85rem; opacity: 0.75; margin: 0.25rem 0; }

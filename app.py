@@ -1,87 +1,84 @@
 from flask import Flask, request, jsonify, render_template
 import os
+import threading
+from pathlib import Path
+
 import cv2
 import numpy as np
 import tensorflow as tf
-from tensorflow.keras import layers, models
-from pathlib import Path
+from tensorflow.keras.preprocessing.image import ImageDataGenerator
 from sklearn.model_selection import train_test_split
 from werkzeug.utils import secure_filename
+
+from model.architecture import build_freq_attention_net
+from model import forensics
 
 app = Flask(__name__)
 
 BASE_DIR = Path(__file__).resolve().parent
+PRETRAINED_DIR = BASE_DIR / 'pretrained'
 UPLOAD_FOLDER = BASE_DIR / 'uploads'
 FEEDBACK_FOLDER = BASE_DIR / 'feedback_data'
-MODEL_WEIGHTS_PATH = Path(os.environ.get(
-    'MODEL_WEIGHTS_PATH', BASE_DIR / 'pretrained' / 'Meso4_F2F.h5'
-))
-if not MODEL_WEIGHTS_PATH.is_absolute():
-    MODEL_WEIGHTS_PATH = BASE_DIR / MODEL_WEIGHTS_PATH
 ALLOWED_EXTENSIONS = {'.jpg', '.jpeg', '.png'}
 
-# Folder to store uploaded images
+# RealLens weights come from tools/train_reallens.py.
+REALLENS_WEIGHTS = Path(os.environ.get('MODEL_WEIGHTS_PATH', PRETRAINED_DIR / 'reallens.h5'))
+if not REALLENS_WEIGHTS.is_absolute():
+    REALLENS_WEIGHTS = BASE_DIR / REALLENS_WEIGHTS
+THRESHOLD_FILE = PRETRAINED_DIR / 'threshold.txt'
+
+# Learning from feedback changes the saved weights, and /feedback has no login,
+# so it is off unless REALLENS_ONLINE_LEARNING=1 is set. Feedback is always
+# saved to the CSV either way.
+ONLINE_LEARNING = os.environ.get('REALLENS_ONLINE_LEARNING') == '1'
+ONLINE_TRAIN_THRESHOLD = 5   # fine-tune after every N feedback images
+ONLINE_AUG_FACTOR = 10       # augmented copies per feedback image
+_online_buffer_X = []
+_online_buffer_y = []
+_online_lock = threading.Lock()
+_online_datagen = ImageDataGenerator(
+    horizontal_flip=True,
+    rotation_range=10,
+    width_shift_range=0.08,
+    height_shift_range=0.08,
+    zoom_range=0.08,
+    fill_mode="nearest",
+)
+
 app.config['UPLOAD_FOLDER'] = str(UPLOAD_FOLDER)
 app.config['MAX_CONTENT_LENGTH'] = 10 * 1024 * 1024
-
-# Folder to store feedback data
 app.config['FEEDBACK_FOLDER'] = str(FEEDBACK_FOLDER)
 UPLOAD_FOLDER.mkdir(exist_ok=True)
 FEEDBACK_FOLDER.mkdir(exist_ok=True)
 
-# Define the MesoNet architecture
-def MesoNet(variant="Meso4"):
-    model = models.Sequential()
 
-    if variant == "Meso4":
-        model.add(layers.Input(shape=(256, 256, 3), name='input_2'))
-
-        # First convolution block - matching weight file layer names
-        model.add(layers.Conv2D(8, (3, 3), padding='same', name="conv2d_5"))
-        model.add(layers.BatchNormalization(name="batch_normalization_5"))
-        model.add(layers.ReLU())
-        model.add(layers.Conv2D(8, (5, 5), padding='same', strides=2, name="conv2d_6"))
-        model.add(layers.BatchNormalization(name="batch_normalization_6"))
-        model.add(layers.ReLU())
-        model.add(layers.MaxPool2D(pool_size=(2, 2), padding='same', name="max_pooling2d_4"))
-
-        # Second convolution block
-        model.add(layers.Conv2D(16, (5, 5), padding='same', name="conv2d_7"))
-        model.add(layers.BatchNormalization(name="batch_normalization_7"))
-        model.add(layers.ReLU())
-        model.add(layers.Conv2D(16, (5, 5), padding='same', strides=2, name="conv2d_8"))
-        model.add(layers.BatchNormalization(name="batch_normalization_8"))
-        model.add(layers.ReLU())
-        model.add(layers.MaxPool2D(pool_size=(2, 2), padding='same', name="max_pooling2d_5"))
-        
-        # Additional pooling to get from 4096 to 1024 features
-        model.add(layers.MaxPool2D(pool_size=(2, 2), padding='same', name="max_pooling2d_6"))
-
-        # Flattening the feature map into a 1D vector
-        model.add(layers.Flatten(name="flatten_1"))
-
-        # Dense layers (matching the exact weight structure)
-        # First dense: 1024 inputs → 16 outputs
-        model.add(layers.Dense(16, activation='relu', name="dense_3"))
-        
-        # Output layer: 16 inputs → 1 output
-        model.add(layers.Dense(1, activation='sigmoid', name="dense_4"))
-
-    return model
-
-# Function to load model weights
-def load_model_with_weights(variant="Meso4_F2F"):
-    if not MODEL_WEIGHTS_PATH.is_file():
+def load_model_with_weights():
+    """Returns (model, threshold). Weights come from tools/train_reallens.py."""
+    if not REALLENS_WEIGHTS.is_file():
         raise FileNotFoundError(
-            f"Model weights not found at {MODEL_WEIGHTS_PATH}. "
-            "Set MODEL_WEIGHTS_PATH to a valid .h5 file."
+            f"Model weights not found at {REALLENS_WEIGHTS}. "
+            "Run: python3 tools/train_reallens.py"
         )
-    model = MesoNet("Meso4")  # Initialize the Meso4 model architecture
-    model.load_weights(str(MODEL_WEIGHTS_PATH), by_name=True)
-    return model
+    m = build_freq_attention_net()
+    m.load_weights(str(REALLENS_WEIGHTS))
+    try:
+        threshold = float(THRESHOLD_FILE.read_text().strip())
+    except (OSError, ValueError):
+        threshold = 0.5
+    # Compiled so the feedback fine-tuning paths can call fit().
+    m.compile(
+        optimizer=tf.keras.optimizers.legacy.Adam(learning_rate=1e-5),
+        loss="binary_crossentropy",
+        metrics=["accuracy"],
+    )
+    print(f"Loaded RealLens from {REALLENS_WEIGHTS.name} (threshold {threshold})")
+    return m, threshold
 
-# Load the model with default weights
-model = load_model_with_weights()
+
+MODEL_NAME = "RealLens"
+ACTIVE_WEIGHTS = REALLENS_WEIGHTS
+model, THRESHOLD = load_model_with_weights()
+
 
 # Preprocess the input image
 def preprocess_image(image_path):
@@ -96,52 +93,68 @@ def preprocess_image(image_path):
     img = np.expand_dims(img, axis=0)
     return img
 
-# Detect basic types of edits on the image
+# Forensic checks for signs of photo editing (see model/forensics.py)
 def detect_edits(image_path):
-    original_image = cv2.imread(image_path)
+    """Returns (list of flagged findings as text, full forensic report)."""
+    report = forensics.analyze(image_path)
+    flagged = [f["detail"] for f in report["findings"] if f["flagged"]]
+    return flagged or ['No signs of editing found by the forensic checks'], report
 
-    # Apply detection for blurring, noise, and sharpness as examples of edits
-    blur = cv2.Laplacian(original_image, cv2.CV_64F).var()
-    edit_types = []
-
-    if blur < 100:  # Threshold for blurring
-        edit_types.append('Blurring')
-
-    gray = cv2.cvtColor(original_image, cv2.COLOR_BGR2GRAY)
-    sharpness = cv2.Laplacian(gray, cv2.CV_64F).var()
-    if sharpness > 1000:
-        edit_types.append('Sharpening')
-
-    if np.mean(original_image) < 50:  # Threshold for detecting dark images
-        edit_types.append('Brightness Reduction')
-
-    if not edit_types:
-        edit_types.append('No significant edits detected')
-
-    return edit_types
-
-# Predict if the image is edited
+# Model score: probability that the image is generated or manipulated
 def predict_image_details(image_path):
     img = preprocess_image(image_path)
-    prediction = model.predict(img, verbose=0)[0][0]
-    
-    # Log the raw prediction for debugging
-    print(f"Raw prediction for {image_path}: {prediction:.4f}")
-    
-    # For MesoNet: higher values typically mean "fake/edited"
-    # Using a slightly adjusted threshold for better sensitivity
-    threshold = 0.620
-    result = "Edited" if prediction > threshold else "Real"
-    
-    # Additional confidence check
-    confidence = abs(prediction - 0.5) * 2  # Convert to 0-1 scale
-    print(f"Confidence: {confidence:.2f}")
-    
-    return result, float(confidence)
+    prediction = float(model.predict(img, verbose=0)[0][0])
+    result = "Edited" if prediction > THRESHOLD else "Real"
+    # Confidence: distance from the threshold, scaled to 0-1
+    side = (1 - THRESHOLD) if prediction > THRESHOLD else THRESHOLD
+    confidence = min(abs(prediction - THRESHOLD) / max(side, 1e-6), 1.0)
+    print(f"{image_path}: score {prediction:.4f}, threshold {THRESHOLD}, {result}")
+    return result, float(confidence), prediction
 
 
 def predict_image(image_path):
     return predict_image_details(image_path)[0]
+
+# ── incremental online training ────────────────────────────────────────────────
+def online_train(image_path, label_int):
+    """
+    Add one image to the in-memory buffer.  When the buffer reaches
+    ONLINE_TRAIN_THRESHOLD samples, do a quick in-memory fine-tune and clear it.
+    Nothing extra is written to disk.
+    """
+    global _online_buffer_X, _online_buffer_y
+
+    img = cv2.imread(image_path)
+    if img is None:
+        return
+    img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+    img = cv2.resize(img, (256, 256)).astype("float32") / 255.0
+
+    with _online_lock:
+        # Augment the new image in memory and add all copies to the buffer
+        batch = img[np.newaxis]
+        gen = _online_datagen.flow(batch, batch_size=1)
+        _online_buffer_X.append(img)
+        _online_buffer_y.append(label_int)
+        for _ in range(ONLINE_AUG_FACTOR):
+            _online_buffer_X.append(next(gen)[0])
+            _online_buffer_y.append(label_int)
+
+        buffer_size = len(_online_buffer_X)
+        print(f"[online] buffer size: {buffer_size} / {ONLINE_TRAIN_THRESHOLD * (ONLINE_AUG_FACTOR + 1)}")
+
+        if buffer_size >= ONLINE_TRAIN_THRESHOLD * (ONLINE_AUG_FACTOR + 1):
+            X = np.array(_online_buffer_X, dtype="float32")
+            y = np.array(_online_buffer_y, dtype="float32")
+            _online_buffer_X.clear()
+            _online_buffer_y.clear()
+
+            print(f"[online] fine-tuning on {len(X)} in-memory samples …")
+            model.fit(X, y, epochs=3, batch_size=8, verbose=0)
+            # Save updated weights
+            model.save_weights(str(ACTIVE_WEIGHTS))
+            print("[online] weights updated and saved.")
+
 
 # Save feedback for retraining
 def save_feedback(image_path, correct_label):
@@ -208,7 +221,7 @@ def retrain_model():
     model.fit(X_train, y_train, epochs=5, validation_data=(X_val, y_val), verbose=1)
 
     # Save the updated model weights
-    output_path = BASE_DIR / 'pretrained' / 'Meso4_F2F_finetuned.h5'
+    output_path = ACTIVE_WEIGHTS.with_name(ACTIVE_WEIGHTS.stem + '_finetuned.h5')
     model.save_weights(str(output_path))
     print("Model retrained and saved successfully!")
 
@@ -233,12 +246,26 @@ def upload_image():
     filepath = UPLOAD_FOLDER / filename
     file.save(filepath)
 
-    result, confidence = predict_image_details(str(filepath))
-    detected_edits = detect_edits(str(filepath))
+    model_result, model_confidence, score = predict_image_details(str(filepath))
+    detected_edits, report = detect_edits(str(filepath))
+
+    # Final verdict: the model, or strong forensic evidence of editing.
+    forensic_hit = forensics.is_strong_evidence(report)
+    if model_result == "Edited":
+        result, confidence, reason = "Edited", model_confidence, "model"
+    elif forensic_hit:
+        result, confidence, reason = "Edited", report["flags"] / len(report["findings"]), "forensics"
+    else:
+        result, confidence, reason = "Real", model_confidence, "model"
+
     return jsonify({
         "result": result,
         "confidence": confidence,
+        "decided_by": reason,
+        "model": MODEL_NAME,
+        "model_score": score,
         "detected_edits": detected_edits,
+        "forensics": report["findings"],
         "filename": filename,
     })
 
@@ -259,14 +286,16 @@ def receive_feedback():
         if not full_path.is_file():
             return jsonify({"error": "Uploaded image not found"}), 404
         
-        # Save feedback
+        # Save feedback to CSV
         save_feedback(str(full_path), correct_label)
 
-        # Don't retrain immediately - it's too resource intensive
-        # retrain_model()
+        if ONLINE_LEARNING:
+            label_int = 1 if correct_label == "Edited" else 0
+            threading.Thread(target=online_train, args=(str(full_path), label_int), daemon=True).start()
+            return jsonify({"status": "Feedback received! The model will update in the background."})
 
         return jsonify({"status": "Feedback received! Thank you for helping improve the model."})
-    
+
     except Exception as e:
         print(f"Feedback error: {e}")
         return jsonify({"error": "Failed to process feedback"}), 500

@@ -1,6 +1,6 @@
 # Real-Lens AI
 
-Real-Lens AI is a local Flask web application for experimenting with image-manipulation detection. It combines a MesoNet-style TensorFlow/Keras classifier with a small set of OpenCV heuristics and a browser-based upload workflow.
+Real-Lens AI is a local Flask web application for experimenting with image-manipulation detection. It combines RealLens, a custom TensorFlow/Keras classifier (FreqAttentionNet) trained from scratch, with a set of image-forensic checks and a browser-based upload workflow.
 
 This repository is a research and portfolio project, not a forensic verification service. A model prediction is an estimate and should not be treated as proof that an image is authentic or manipulated.
 
@@ -9,9 +9,10 @@ This repository is a research and portfolio project, not a forensic verification
 - A Flask server serving a single-page HTML/CSS/JavaScript interface.
 - Image uploads for JPG, JPEG, and PNG files, limited to 10 MB per request.
 - RGB conversion, resize to `256 x 256`, and normalization to `[0, 1]` before inference.
-- Meso4 architecture construction and loading of a local `Meso4_F2F.h5` weights file.
-- Binary `Real`/`Edited` classification using the current threshold of `0.620`.
-- Basic OpenCV signals for blur, sharpness, and dark images.
+- FreqAttentionNet (`model/architecture.py`): a residual CNN with channel attention plus a frequency-spectrum branch, loaded from a local `reallens.h5` weights file.
+- A training pipeline (`tools/train_reallens.py`) with a train / validation / test split and a tuned decision threshold.
+- Binary `Real`/`Edited` classification using the threshold tuned during training (`pretrained/threshold.txt`).
+- Forensic checks for signs of photo editing (`model/forensics.py`): editing-software metadata, Error Level Analysis, noise consistency, and cloned regions. These are hints, not proof.
 - Optional user feedback stored in a local CSV file for the retraining path.
 - A manual `/retrain` endpoint that fine-tunes the in-memory model from valid feedback rows.
 
@@ -23,7 +24,7 @@ There is no database, authentication, video inference, Android application, clou
 flowchart LR
     Browser[Browser UI] -->|multipart upload| Flask[Flask app]
     Flask --> Preprocess[OpenCV preprocessing]
-    Preprocess --> Model[TensorFlow Meso4 model]
+    Preprocess --> Model[RealLens model]
     Flask --> Heuristics[OpenCV edit heuristics]
     Model --> Response[JSON result]
     Heuristics --> Response
@@ -56,7 +57,7 @@ Tool-specific usage and safety notes are in [tools/README.md](tools/README.md).
 
 - Python 3.8 or later
 - A compatible TensorFlow installation for the host platform
-- A compatible `pretrained/Meso4_F2F.h5` weights file
+- A `pretrained/reallens.h5` weights file, produced by `python3 tools/train_reallens.py`
 
 The weights are intentionally ignored by Git because model artifacts can be large. The application fails at startup with an explicit path message when the weights are missing. This repository does not claim a public model download source.
 
@@ -71,10 +72,10 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-Place the compatible weights at `pretrained/Meso4_F2F.h5`, or point the app at another file:
+Train the model (or place existing weights at `pretrained/reallens.h5`), or point the app at another file:
 
 ```powershell
-$env:MODEL_WEIGHTS_PATH = 'C:\path\to\Meso4_F2F.h5'
+$env:MODEL_WEIGHTS_PATH = 'C:\path\to\reallens.h5'
 python app.py
 ```
 

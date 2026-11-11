@@ -120,6 +120,13 @@
                         <p class="confidence-text" id="confidenceText">Confidence: --</p>
                     </div>
 
+                    <div class="forensics-card">
+                        <h4>Editing checks</h4>
+                        <ul id="forensicsList" class="forensics-list"></ul>
+                        <p id="modelInfo" class="forensics-note"></p>
+                        <p class="forensics-note">These checks are hints, not proof. Light edits such as a crop or a small colour change usually leave no trace.</p>
+                    </div>
+
                     <div class="feedback-section">
                         <p class="feedback-question">Was this result correct?</p>
                         <div class="feedback-buttons">
@@ -154,8 +161,8 @@
                             <div class="feature-icon">
                                 <i class="fas fa-brain"></i>
                             </div>
-                            <h3>MesoNet Architecture</h3>
-                            <p>Advanced convolutional neural network specifically designed for deepfake detection</p>
+                            <h3>RealLens Model</h3>
+                            <p>Our own neural network, trained from scratch, that reads both the pixels and the frequency spectrum of an image</p>
                         </div>
                         <div class="feature">
                             <div class="feature-icon">
@@ -212,13 +219,6 @@
                                  </a>
                              </div>
                          </div>
-                    </div>
-                    <div class="credit-card">
-                        <div class="credit-info">
-                            <h4>MesoNet Research</h4>
-                            <p>Original deepfake detection architecture by Darius Afchar et al.</p>
-                            <a href="#" class="research-link">View Paper</a>
-                        </div>
                     </div>
                     <div class="credit-card">
                         <div class="credit-info">
@@ -363,6 +363,19 @@
                 const confidence = data.data.confidence;
                 confidenceFill.style.width = `${confidence * 100}%`;
                 confidenceText.innerText = `Confidence: ${(confidence * 100).toFixed(1)}%`;
+
+                // Forensic findings (textContent only: details can include file metadata)
+                const forensicsList = document.getElementById('forensicsList');
+                forensicsList.innerHTML = '';
+                (data.data.forensics || []).forEach(finding => {
+                    const li = document.createElement('li');
+                    li.className = finding.flagged ? 'flagged' : 'clear';
+                    li.textContent = finding.detail;
+                    forensicsList.appendChild(li);
+                });
+                const decidedBy = data.data.decided_by === 'forensics' ? 'the editing checks' : 'the model';
+                document.getElementById('modelInfo').textContent =
+                    `${data.data.model} score: ${(data.data.model_score * 100).toFixed(1)}% likely manipulated. Verdict decided by ${decidedBy}.`;
                 
                 // Show upload another button
                 uploadAnotherDiv.style.display = "block";

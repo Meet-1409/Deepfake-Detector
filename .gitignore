@@ -88,3 +88,9 @@ node_modules/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# Raw dataset downloads
+dataset_raw/
+
+# Training images (large; the original sample images stay tracked)
+dataset/
